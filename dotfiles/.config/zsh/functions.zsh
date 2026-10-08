@@ -137,12 +137,17 @@ function ugr {
       seen[$worktree_path]=1
 
       echo "Updating $(basename "$worktree_path")..."
-      if ! git -C "$worktree_path" fetch --prune \
-        || ! git -C "$worktree_path" worktree prune \
-        || ! git -C "$worktree_path" pull --ff-only; then
-        echo "Warning: Git operations failed in $(basename "$worktree_path")"
-        failed_repositories+=("$worktree_path")
+      if git -C "$worktree_path" fetch --prune && git -C "$worktree_path" worktree prune; then
+        # Local-only, detached and remote-deleted branches have nothing to pull,
+        # and pulling them would count as a failure on every run.
+        if ! git -C "$worktree_path" rev-parse -q --verify '@{u}' >/dev/null; then
+          echo "Skipped pulling $(basename "$worktree_path") (no upstream)."
+          continue
+        fi
+        git -C "$worktree_path" pull --ff-only && continue
       fi
+      echo "Warning: Git operations failed in $(basename "$worktree_path")"
+      failed_repositories+=("$worktree_path")
     done
   done
 
@@ -196,11 +201,6 @@ function emptytrash {
 # the Rider and VS Code caches. Everything below is re-downloaded or rebuilt on
 # demand.
 function clean {
-  if ! _confirm "Delete package-manager, editor, scanner and Docker caches?"; then
-    echo "Cancelled."
-    return 0
-  fi
-
   local failed=0
   _run_if_available brew cleanup --prune=all || failed=1
   _run_if_available brew autoremove || failed=1
@@ -218,7 +218,7 @@ function clean {
 
   # Tool versions no longer referenced by any mise config. --tools so that
   # tracked configuration links are left alone.
-  _run_if_available mise prune --tools || failed=1
+  _run_if_available mise prune --tools --yes || failed=1
 
   _run_if_available trivy clean --vuln-db --java-db --scan-cache --checks-bundle || failed=1
   rm -rf -- "$HOME/Library/Caches/ms-playwright" || failed=1
@@ -248,6 +248,18 @@ function clean {
           rustup toolchain uninstall "$stale_toolchain" || failed=1
         fi
       done
+
+      # mise records each rust version as a symlink to ~/.cargo/bin, so mise
+      # prune skips them and they outlive the toolchains removed above.
+      # mise uninstall removes only the symlink, not ~/.cargo/bin.
+      if command -v mise >/dev/null 2>&1; then
+        local mise_rust_version
+        for mise_rust_version in ${(f)"$(mise ls rust --installed --json | jq -r '.[].version')"}; do
+          if [[ $active_toolchain != $mise_rust_version-* ]]; then
+            mise uninstall "rust@$mise_rust_version" || failed=1
+          fi
+        done
+      fi
     fi
   fi
 

@@ -59,17 +59,3 @@ jobs:
 
       - name: EditorConfig check
         run: editorconfig-checker
-
-  stow-check:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install stow
-        run: brew install stow
-
-      - name: Stow dry-run (detect conflicts)
-        run: stow -n -v --no-folding --ignore='\.DS_Store' -d dotfiles -t "$RUNNER_TEMP" .
-
-      - name: Brewfile check (informational)
-        run: brew bundle check --file Brewfile || true

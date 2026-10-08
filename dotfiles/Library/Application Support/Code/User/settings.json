@@ -79,6 +79,7 @@
     "tsconfig.json": "tsconfig.*.json"
   },
   "files.associations": {
+    "*.DotSettings": "xml",
     "*.hcl": "opentofu",
     "*.slnx": "xml",
     "*.yaml": "yaml"

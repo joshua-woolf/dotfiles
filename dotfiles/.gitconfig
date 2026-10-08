@@ -53,7 +53,18 @@
 [alias]
 	authors = !git log --format='%aN <%aE>' | grep -v 'users.noreply.github.com' | sort -u --ignore-case
 	contrib = shortlog --summary --numbered
-	gtm = "!git checkout main && git fetch --prune && git worktree prune && git pull --ff-only && git remote prune origin && git branch -vv | grep ': gone]' | awk '{print $1}' | xargs -r git branch -d"
+	gtm = "!f() { \
+		git checkout main && git fetch --prune && git worktree prune && git pull --ff-only && git remote prune origin || return; \
+		git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | awk '$2 == \"[gone]\" { print $1 }' | \
+		while read -r branch; do \
+			squashed=$(git commit-tree \"$branch^{tree}\" -p \"$(git merge-base main \"$branch\")\" -m squash); \
+			if ! git cherry main \"$branch\" | grep -q '^+' || git cherry main \"$squashed\" | grep -q '^-'; then \
+				git branch -D \"$branch\"; \
+			else \
+				echo \"Kept $branch: its upstream is gone but its changes are not in main.\"; \
+			fi; \
+		done; \
+	}; f"
 	l = log --graph --abbrev-commit --pretty=format:'%Cred%h%Creset %Cgreen%ad%Creset %s %C(blue)<%an>%Creset%C(yellow)%d%Creset' --date=short
 	ld = "!sh -c \"git log --since '${1:-1} days ago' --oneline --author $(git config user.email)\" -"
 	lm = log --pretty=format:'* %s (%h)'

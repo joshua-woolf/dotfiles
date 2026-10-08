@@ -10,13 +10,7 @@ setopt SHARE_HISTORY
 setopt NO_CASE_GLOB
 
 autoload -Uz compinit
-# Regenerate the completion cache at most once a day, otherwise load it (-C skips
-# the security/freshness checks) to keep shell startup fast.
-if [[ -n $HOME/.zcompdump(#qN.mh+24) ]]; then
-  compinit
-else
-  compinit -C
-fi
+compinit
 
 zstyle ':completion:*' format $'\e[38;2;125;133;144mCompleting %d\e[0m'
 

@@ -14,6 +14,9 @@ opentofu = "latest"
 pnpm = "latest"
 powershell = "latest"
 python = "latest"
-rust = "latest"
+rust = { version = "latest", profile = "minimal", components = [
+  "clippy",
+  "rustfmt",
+] }
 terraform = "latest"
 uv = "latest"

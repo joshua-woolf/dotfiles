@@ -85,7 +85,7 @@ Common aliases include `g` (git), `k` (kubectl), `d`/`dc`/`dcu`/`dcd` (Docker Co
 
 | Alias | Description |
 | --- | --- |
-| `git gtm` | Go to `main`, prune, fast-forward, and safely delete merged branches whose upstream is gone. |
+| `git gtm` | Go to `main`, prune, fast-forward, and delete branches whose upstream is gone once their changes are in `main`, including squash and rebase merges. Branches with changes not in `main` are kept and listed. |
 | `git l` | Compact one-line graph log. |
 | `git ld [n]` | Your commits from the last `n` days (default 1). |
 | `git u` | Fetch (prune) + prune worktrees + fast-forward pull. |
