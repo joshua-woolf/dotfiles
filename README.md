@@ -76,7 +76,7 @@ Defined in [`dotfiles/.config/zsh/`](dotfiles/.config/zsh) and
 | `drm` | Force-remove every docker container, then prune images, networks and volumes. |
 | `emptytrash` | Empty the trash on every mounted volume and clear the quarantine history. |
 | `kc` | Interactive `kubectl` context picker (`fzf`). |
-| `clean` | Reclaim disk space: package-manager, editor, scanner and docker caches, plus tool versions and rust toolchains nothing references any more. |
+| `clean` | Clear package-manager, editor and scanner caches, remove unused tool versions and Rust toolchains, prune Docker data and trim the running Rancher Desktop VM to reclaim host space. |
 
 Common aliases include `g` (git), `k` (kubectl), `d`/`dc`/`dcu`/`dcd` (Docker Compose),
 `v`/`home` (open in VS Code), and `repos` (cd to `$REPOS_DIR`).

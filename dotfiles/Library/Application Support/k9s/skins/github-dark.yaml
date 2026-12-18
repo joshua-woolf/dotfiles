@@ -1,11 +1,3 @@
-# -----------------------------------------------------------------------------
-# GitHub Dark Default skin for k9s.
-#
-# Same palette as the Ghostty theme, starship, fzf, git and zsh, so k9s reads as
-# part of the terminal rather than a separate app. Selected by k9s.ui.skin in
-# ../config.yaml; per-context skins such as production-red still override it.
-# -----------------------------------------------------------------------------
-
 # Styles...
 foreground: &foreground "#e6edf3"
 muted: &muted "#7d8590"

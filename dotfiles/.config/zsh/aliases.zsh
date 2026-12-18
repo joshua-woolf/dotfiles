@@ -2,8 +2,7 @@
 
 alias ..="cd .."
 alias c="clear"
-alias cc="clear && claude --permission-mode auto"
-alias ccw="clear && claude --permission-mode auto --worktree"
+alias cc="clear && codex --approve-for-me"
 alias d="docker"
 alias dc="docker compose"
 alias dcu="docker compose up --build"

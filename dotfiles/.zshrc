@@ -35,8 +35,8 @@ command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
 # only wraps widgets that already exist when it loads, so it goes last of all.
 # HOMEBREW_PREFIX comes from brew shellenv in .zprofile, so this costs no fork.
 _brew_prefix="${HOMEBREW_PREFIX:-/opt/homebrew}"
-[ -f "$_brew_prefix/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ] \
-  && source "$_brew_prefix/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-[ -f "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] \
-  && source "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+[ -f "$_brew_prefix/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ] &&
+  source "$_brew_prefix/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+[ -f "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] &&
+  source "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 unset _brew_prefix

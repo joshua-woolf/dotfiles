@@ -196,6 +196,25 @@ function emptytrash {
   fi
 }
 
+# Docker's data lives on /mnt/data. Trim free blocks so the sparse VM disk
+# releases host storage while keeping its configured capacity.
+function _trim_rancher_disk {
+  if ! command -v rdctl >/dev/null 2>&1 || ! rdctl shell true >/dev/null 2>&1; then
+    echo "Skipping Rancher Desktop trim (VM unavailable)."
+    return 0
+  fi
+
+  local disk="$HOME/Library/Application Support/rancher-desktop/lima/0/disk"
+  local before after
+  echo "Trimming Rancher Desktop VM disk..."
+  before=$(du -h "$disk" 2>/dev/null | cut -f1)
+  rdctl shell sudo -n fstrim /mnt/data || return 1
+  after=$(du -h "$disk" 2>/dev/null | cut -f1)
+  if [[ -n "$before" && -n "$after" ]]; then
+    echo "Rancher Desktop disk usage on host: $before -> $after"
+  fi
+}
+
 # Reclaim disk space. The caches that actually hold gigabytes here are the ones
 # no tool cleans for you: npm's _npx directory, the trivy vulnerability DB, and
 # the Rider and VS Code caches. Everything below is re-downloaded or rebuilt on
@@ -229,9 +248,8 @@ function clean {
          "$HOME/Library/Application Support/Code/CachedData" \
          "$HOME/Library/Application Support/Code/CachedExtensionVSIXs" || failed=1
 
-  # Frees space inside the Rancher VM. The VM's own disk image does not shrink;
-  # that needs a factory reset from Rancher Desktop.
   _run_if_available docker system prune --all --volumes --force || failed=1
+  _trim_rancher_disk || failed=1
 
   # Each rust toolchain is ~1.3G and rustup never removes the old ones a mise
   # upgrade leaves behind. Keep the active toolchain and repoint rustup's default

@@ -5,3 +5,6 @@ enter_accept = true
 [sync]
 # Use the newer record-based sync protocol.
 records = true
+
+[ai]
+enabled = true
