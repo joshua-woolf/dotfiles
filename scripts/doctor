@@ -4,7 +4,11 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 failures=0
-stow_target=""
+cd "$SCRIPT_DIR" || exit 1
+if [[ $# -gt 1 || ($# == 1 && ${1:-} != --repo-only) ]]; then
+  echo "Usage: doctor [--repo-only]" >&2
+  exit 2
+fi
 
 pass() {
   printf 'PASS  %s\n' "$1"
@@ -33,8 +37,36 @@ check_git_config() {
   git config --file "$SCRIPT_DIR/dotfiles/.gitconfig" --list >/dev/null
 }
 
-check_json_files() {
-  ruby -rjson -e 'ARGV.each { |path| JSON.parse(File.read(path)) }' "$@"
+# A mise shim can still exist after its selected tool was removed.
+check_mise_tools() {
+  local missing
+  missing=$(mise ls --missing --offline --no-header) || return 1
+  if [[ -n "$missing" ]]; then
+    printf '%s\n' "$missing" >&2
+    return 1
+  fi
+}
+
+check_shell_syntax() {
+  local shell="$1" file result=0
+  shift
+  for file in "$@"; do
+    "$shell" -n "$file" || result=1
+  done
+  return "$result"
+}
+
+check_yaml_files() {
+  ruby -ryaml -e '
+    files = Dir.glob("{dotfiles,.github}/**/*.{yaml,yml}", File::FNM_DOTMATCH)
+    files.each do |file|
+      begin
+        Psych.parse_stream(File.read(file))
+      rescue Psych::SyntaxError => error
+        abort "#{file}: #{error.message}"
+      end
+    end
+  '
 }
 
 check_powershell_syntax() {
@@ -52,18 +84,6 @@ check_powershell_syntax() {
     '
 }
 
-check_stow_simulation() {
-  stow --simulate --verbose=1 --no-folding --ignore='\.DS_Store' \
-    -d "$SCRIPT_DIR/dotfiles" -t "$stow_target" . >/dev/null 2>&1
-}
-
-cleanup() {
-  if [[ -n "$stow_target" ]]; then
-    rmdir -- "$stow_target" 2>/dev/null || true
-  fi
-}
-trap cleanup EXIT
-
 shopt -s nullglob
 shell_scripts=(
   "$SCRIPT_DIR"/*.sh
@@ -71,6 +91,7 @@ shell_scripts=(
   "$SCRIPT_DIR"/scripts/doctor
 )
 zsh_files=(
+  "$SCRIPT_DIR"/scripts/*.zsh
   "$SCRIPT_DIR/dotfiles/.zprofile"
   "$SCRIPT_DIR/dotfiles/.zshrc"
   "$SCRIPT_DIR/dotfiles/.config/zsh/"*.zsh
@@ -78,14 +99,19 @@ zsh_files=(
 
 check "bootstrap scripts are executable" test -x "$SCRIPT_DIR/install.sh" \
   -a -x "$SCRIPT_DIR/stow.sh" -a -x "$SCRIPT_DIR/scripts/doctor"
-check "Bash syntax" bash -n "${shell_scripts[@]}"
-check "Zsh syntax" zsh -n "${zsh_files[@]}"
-if command -v ruby >/dev/null 2>&1; then
-  check "Brewfile syntax" ruby -c "$SCRIPT_DIR/Brewfile"
-  check "JSON files parse" check_json_files \
-    "$SCRIPT_DIR/dotfiles/Library/Application Support/Code/User/settings.json"
+check "Bash syntax" check_shell_syntax bash "${shell_scripts[@]}"
+check "Zsh syntax" check_shell_syntax zsh "${zsh_files[@]}"
+check "Mocked cleanup tests" zsh -f scripts/test-cleanup.zsh
+check "Brewfile syntax" ruby -c Brewfile
+check "YAML syntax" check_yaml_files
+if ! python3 -c 'import tomllib' 2>/dev/null; then
+  fail "Python 3.11 or newer is required for TOML validation"
+elif ! command -v stow >/dev/null 2>&1; then
+  fail "GNU Stow is required for symlink verification"
+elif [[ ${1:-} == --repo-only ]]; then
+  check "TOML, JSON and temporary Stow installation" python3 scripts/check-dotfiles.py "$@"
 else
-  skip "Ruby is not installed (Brewfile syntax unavailable)"
+  check "TOML, JSON, configured executables and Stow links" python3 scripts/check-dotfiles.py
 fi
 check "Git config parses" check_git_config
 check "Git whitespace check" git -C "$SCRIPT_DIR" diff --check HEAD
@@ -108,21 +134,9 @@ else
   skip "PowerShell is not installed"
 fi
 
-if command -v stow >/dev/null 2>&1; then
-  stow_target="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-stow.XXXXXX")"
-  check "GNU Stow simulation" check_stow_simulation
-else
-  skip "GNU Stow is not installed"
-fi
-
-if command -v brew >/dev/null 2>&1; then
-  if brew bundle check --file="$SCRIPT_DIR/Brewfile" >/dev/null 2>&1; then
-    pass "Homebrew bundle is satisfied"
-  else
-    skip "Homebrew bundle has local dependency drift"
-  fi
-else
-  skip "Homebrew is not installed"
+if [[ ${1:-} != --repo-only ]]; then
+  check "mise tools are installed" check_mise_tools
+  check "Homebrew bundle is satisfied" brew bundle check --file="$SCRIPT_DIR/Brewfile"
 fi
 
 if ((failures)); then

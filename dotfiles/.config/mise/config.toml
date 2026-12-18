@@ -1,8 +1,12 @@
 [tools]
 argocd = "latest"
+buf = "latest"
 bun = "latest"
 dotnet = "latest"
 go = "latest"
+"go:github.com/go-delve/delve/cmd/dlv" = "latest"
+"go:github.com/rakyll/hey" = "latest"
+"go:golang.org/x/tools/gopls" = "latest"
 helm = "latest"
 helmfile = "latest"
 kind = "latest"
@@ -13,10 +17,13 @@ npm = "latest"
 opentofu = "latest"
 pnpm = "latest"
 powershell = "latest"
-python = "latest"
+python = ["latest", "3.14"]
 rust = { version = "latest", profile = "minimal", components = [
   "clippy",
   "rustfmt",
 ] }
+shellcheck = "latest"
+shfmt = "latest"
 terraform = "latest"
+trivy = "latest"
 uv = "latest"

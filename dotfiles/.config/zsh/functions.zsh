@@ -1,7 +1,14 @@
 # Shell functions.
 
+# Resolve the Stow link while sourcing, before the caller changes directory.
+typeset -g _dotfiles_root="${${(%):-%x}:A:h:h:h:h}"
+function doctor {
+  "$_dotfiles_root/scripts/doctor" "$@"
+}
+
 # Force-remove every docker container, then prune unused images, networks and volumes.
 function drm {
+  setopt local_options pipe_fail
   if ! command -v docker >/dev/null 2>&1; then
     echo "docker not found — nothing to remove." >&2
     return 1
@@ -106,68 +113,111 @@ function update {
   echo "Update completed successfully."
 }
 
-# Fetch + pull every git repo (and its worktrees) under $REPOS_DIR.
+# Fetch up to four independent repositories at a time. Linked worktrees
+# share refs, so fetch once per common Git directory and fast-forward in order.
 function ugr {
+  setopt local_options null_glob no_monitor no_bg_nice
   local root_directory="${REPOS_DIR:-$HOME/Repos}"
-  setopt local_options null_glob
-
-  if [ ! -d "$root_directory" ]; then
-    echo "Error: Directory '$root_directory' does not exist."
+  if [[ ! -d "$root_directory" ]]; then
+    echo "Error: Directory '$root_directory' does not exist." >&2
     return 1
   fi
 
-  echo "Updating Git repositories in: $root_directory"
-
   local -A seen
-  local -a failed_repositories=()
-  local dir worktree_path
+  local -a repos pids updated skipped failed
+  local dir common worktrees entry tree upstream
+  local -i first i concurrency=4
+  for dir in "$root_directory"/*(-/); do
+    [[ -e "$dir/.git" || ( -f "$dir/HEAD" && -d "$dir/objects" ) ]] || continue
+    if ! common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir); then
+      failed+=("$dir (invalid repository)")
+      continue
+    fi
+    [[ -z ${seen[$common]:-} ]] || continue
+    seen[$common]=1
+    repos+=("$dir")
+  done
 
-  for dir in "$root_directory"/*/; do
-    dir="${dir%/}"
-    # A linked worktree has .git as a file rather than a directory, so ask git
-    # instead of testing for a directory.
-    git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || continue
-
-    # Expand each entry to every worktree of its repository, so a repo reached
-    # both directly and as another entry's worktree is still updated exactly
-    # once — and every path gets the same treatment.
-    for worktree_path in "$dir" ${(f)"$(git -C "$dir" worktree list --porcelain | sed -n 's/^worktree //p')"}; do
-      [[ -z "$worktree_path" || ! -d "$worktree_path" ]] && continue
-      [[ -n "${seen[$worktree_path]:-}" ]] && continue
-      seen[$worktree_path]=1
-
-      echo "Updating $(basename "$worktree_path")..."
-      if git -C "$worktree_path" fetch --prune && git -C "$worktree_path" worktree prune; then
-        # Local-only, detached and remote-deleted branches have nothing to pull,
-        # and pulling them would count as a failure on every run.
-        if ! git -C "$worktree_path" rev-parse -q --verify '@{u}' >/dev/null; then
-          echo "Skipped pulling $(basename "$worktree_path") (no upstream)."
-          continue
-        fi
-        git -C "$worktree_path" pull --ff-only && continue
+  for (( first=1; first <= $#repos; first+=concurrency )); do
+    pids=()
+    for dir in "${(@)repos[first,first+concurrency-1]}"; do
+      GIT_TERMINAL_PROMPT=0 git -C "$dir" fetch --quiet --all --prune --jobs=1 &
+      pids+=($!)
+    done
+    for (( i=1; i <= $#pids; i++ )); do
+      dir=$repos[first+i-1]
+      if ! wait "$pids[i]"; then
+        failed+=("$dir (fetch)")
+        continue
       fi
-      echo "Warning: Git operations failed in $(basename "$worktree_path")"
-      failed_repositories+=("$worktree_path")
+      if ! git -C "$dir" worktree prune ||
+        ! worktrees=$(git -C "$dir" worktree list --porcelain -z); then
+        failed+=("$dir (worktree metadata)")
+        continue
+      fi
+      for entry in "${(@0)worktrees}"; do
+        [[ "$entry" == 'worktree '* ]] || continue
+        tree=${entry#worktree }
+        if [[ "$tree" == "$common" ]]; then
+          skipped+=("$tree (bare repository)")
+        elif [[ ! -d "$tree" ]]; then
+          skipped+=("$tree (unavailable)")
+        elif ! upstream=$(git -C "$tree" rev-parse -q --verify '@{u}' 2>/dev/null); then
+          skipped+=("$tree (no upstream)")
+        elif git -C "$tree" merge-base --is-ancestor "$upstream" HEAD; then
+          skipped+=("$tree (up to date or ahead)")
+        elif git -C "$tree" merge --quiet --ff-only "$upstream"; then
+          updated+=("$tree")
+        else
+          failed+=("$tree (fast-forward)")
+        fi
+      done
     done
   done
 
-  if (( ${#failed_repositories} )); then
-    echo "Repositories with update failures:" >&2
-    printf '  - %s\n' "${failed_repositories[@]}" >&2
-    return 1
-  fi
-  echo "Finished updating repositories successfully."
+  echo "Updated ($#updated)"
+  for tree in "${updated[@]}"; do print -r -- "  $tree"; done
+  echo "Skipped ($#skipped)"
+  for tree in "${skipped[@]}"; do print -r -- "  $tree"; done
+  echo "Failed ($#failed)"
+  for tree in "${failed[@]}"; do print -r -- "  $tree" >&2; done
+  (( $#failed == 0 ))
 }
 
-# Interactive kubectl context picker.
+# Pick a context and optionally change its saved namespace. Wait for both
+# selections before writing kubeconfig so Escape cancels the switch.
 function kc {
-  local context
   if ! command -v kubectl >/dev/null 2>&1 || ! command -v fzf >/dev/null 2>&1; then
     echo "kc needs both kubectl and fzf on PATH." >&2
     return 1
   fi
-  context="$(kubectl config get-contexts -o name | fzf --height=40% --reverse --prompt='context> ')" \
-    && [ -n "$context" ] && kubectl config use-context "$context"
+
+  local current current_ns contexts context configured namespaces namespace keep
+  current=$(kubectl config current-context 2>/dev/null)
+  if [[ -n "$current" ]]; then
+    current_ns=$(kubectl config view --minify -o 'jsonpath={.contexts[0].context.namespace}')
+  fi
+  contexts=$(kubectl config get-contexts -o name) || return 1
+  context=$(fzf --height=40% --header="Current context: ${current:-none}  Namespace: ${current_ns:-default}" \
+    --prompt='context> ' <<< "$contexts") || return 1
+  [[ -n "$context" ]] || return 1
+
+  configured=$(kubectl --context="$context" config view --minify \
+    -o 'jsonpath={.contexts[0].context.namespace}') || return 1
+  keep="Keep configured namespace (${configured:-default})"
+  if namespaces=$(kubectl --context="$context" --request-timeout=5s get namespaces \
+    -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}'); then
+    namespace=$(printf '%s\n' "$keep" "${(@f)namespaces}" |
+      fzf --height=40% --header="Context: $context" --prompt='namespace> ') || return 1
+    if [[ -n "$namespace" && "$namespace" != "$keep" ]]; then
+      kubectl config set-context "$context" --namespace="$namespace" || return 1
+      configured="$namespace"
+    fi
+  else
+    echo "Could not list namespaces. Keeping the configured namespace." >&2
+  fi
+  kubectl config use-context "$context" || return 1
+  echo "Namespace: ${configured:-default}"
 }
 
 # Empty the trash on every mounted volume and clear the quarantine history.
@@ -215,10 +265,7 @@ function _trim_rancher_disk {
   fi
 }
 
-# Reclaim disk space. The caches that actually hold gigabytes here are the ones
-# no tool cleans for you: npm's _npx directory, the trivy vulnerability DB, and
-# the Rider and VS Code caches. Everything below is re-downloaded or rebuilt on
-# demand.
+# Reclaim space from caches, unused toolchains and Docker data.
 function clean {
   local failed=0
   _run_if_available brew cleanup --prune=all || failed=1

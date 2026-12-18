@@ -43,6 +43,7 @@ jobs:
             -o Acquire::https::Timeout=30 \
             -o DPkg::Lock::Timeout=60 \
             install --no-install-recommends -y \
+            python3 \
             ruby \
             shellcheck \
             shfmt \
@@ -50,7 +51,7 @@ jobs:
             zsh
 
       - name: Run repository checks
-        run: ./scripts/doctor
+        run: ./scripts/doctor --repo-only
 
       - name: Set up EditorConfig Checker
         uses: editorconfig-checker/action-editorconfig-checker@51f63319f592f97930c73d9c46184d20bd206393

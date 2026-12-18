@@ -41,7 +41,7 @@
   "[yaml]": {
     "editor.defaultFormatter": "redhat.vscode-yaml"
   },
-  "buf.commandLine.path": "/opt/homebrew/bin/buf",
+  "buf.commandLine.path": "/Users/joshuaw/.local/share/mise/installs/buf/latest/buf/bin/buf",
   "chat.disableAIFeatures": true,
   "chat.editor.fontSize": 14,
   "debug.console.fontFamily": "Cascadia Code NF, Cascadia Code, Consolas, 'Courier New', monospace",
@@ -93,8 +93,8 @@
   "githubPullRequests.pullBranch": "never",
   "githubPullRequests.pushBranch": "always",
   "go.alternateTools": {
-    "dlv": "/opt/homebrew/bin/dlv",
-    "gopls": "/opt/homebrew/bin/gopls"
+    "dlv": "/Users/joshuaw/.local/share/mise/installs/go-github-com-go-delve-delve-cmd-dlv/latest/bin/dlv",
+    "gopls": "/Users/joshuaw/.local/share/mise/installs/go-golang-org-x-tools-gopls/latest/bin/gopls"
   },
   "markdown.preview.fontFamily": "-apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif",
   "opentofu.languageServer.tofu.path": "/Users/joshuaw/.local/share/mise/installs/opentofu/latest/tofu",
@@ -109,7 +109,7 @@
   "powershell.promptToUpdatePowerShell": false,
   "redhat.telemetry.enabled": false,
   "security.workspace.trust.untrustedFiles": "prompt",
-  "shellformat.path": "/opt/homebrew/bin/shfmt",
+  "shellformat.path": "/Users/joshuaw/.local/share/mise/installs/shfmt/latest/shfmt",
   "shellformat.useEditorConfig": true,
   "terminal.integrated.fontFamily": "Cascadia Code NF, Cascadia Code, Consolas, 'Courier New', monospace",
   "terminal.integrated.fontSize": 14,

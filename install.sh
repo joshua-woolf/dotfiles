@@ -23,34 +23,42 @@ fi
 
 install_rosetta() {
   log "Rosetta"
-  if [[ "$(uname -m)" != "arm64" ]] || /usr/bin/pgrep -q oahd; then
+  if [[ "$(uname -m)" != "arm64" || -f /Library/Apple/usr/libexec/oah/libRosettaRuntime ]] ||
+    /usr/sbin/pkgutil --pkg-info com.apple.pkg.RosettaUpdateAuto >/dev/null 2>&1; then
     skip "already installed (or not needed)"
     return
   fi
   sudo softwareupdate --install-rosetta --agree-to-license
 }
 
+find_homebrew() {
+  local candidate
+  type -P brew && return
+  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x "$candidate" && -f "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return
+    fi
+  done
+  return 1
+}
+
 install_homebrew() {
-  local brew_bin
+  local brew_bin installer shellenv
 
   log "Homebrew"
-  if command -v brew >/dev/null 2>&1; then
+  if brew_bin=$(find_homebrew); then
     skip "already installed"
   else
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+    /bin/bash -c "$installer"
+    brew_bin=$(find_homebrew) || {
+      echo "Homebrew was installed but its executable could not be found." >&2
+      return 1
+    }
   fi
-
-  if command -v brew >/dev/null 2>&1; then
-    brew_bin="$(command -v brew)"
-  elif [[ -x /opt/homebrew/bin/brew ]]; then
-    brew_bin=/opt/homebrew/bin/brew
-  elif [[ -x /usr/local/bin/brew ]]; then
-    brew_bin=/usr/local/bin/brew
-  else
-    echo "Homebrew was installed but its executable could not be found." >&2
-    return 1
-  fi
-  eval "$("$brew_bin" shellenv)"
+  shellenv=$("$brew_bin" shellenv bash)
+  eval "$shellenv"
 }
 
 install_brew_bundle() {
@@ -90,9 +98,6 @@ print_extras() {
   dotnet workload install aspire
   dotnet tool install --global aspire.cli
   dotnet tool install --global csharp-ls
-
-  # Azure Bastion extension
-  az extension add --name bastion
 EOF
 }
 

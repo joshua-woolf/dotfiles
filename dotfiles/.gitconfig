@@ -43,11 +43,11 @@
 [rebase]
 	autoStash = true
 [diff]
-	tool = meld
+	tool = vscode
 [difftool]
 	prompt = false
 [merge]
-	tool = meld
+	tool = vscode
 [mergetool]
 	keepBackup = false
 [alias]

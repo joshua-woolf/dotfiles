@@ -17,9 +17,18 @@ cd "$REPOS_DIR/dotfiles"
 ./install.sh
 ```
 
-`install.sh` installs Rosetta and Homebrew, runs `brew bundle`, applies the dotfiles with Stow, runs `mise install`, and shows hidden files in Finder. Interactive/one-off steps (Aspire, etc.) are printed at the end for you to run by hand.
+`install.sh` checks for the Rosetta runtime or package receipt on Apple Silicon.
+It looks for Homebrew on `PATH`, then under `/opt/homebrew` and `/usr/local`.
+After installing any missing prerequisites, it runs `brew bundle`, applies the
+dotfiles with Stow, runs `mise install` and shows hidden files in Finder.
+It prints one-off setup steps at the end.
 
 ## Maintenance
+
+Keep applications, shell utilities and system dependencies in the Brewfile.
+Manage runtimes and versioned developer tools (including Argo CD, Buf, Go tools,
+ShellCheck, shfmt and Trivy) in [mise](dotfiles/.config/mise/config.toml).
+Python 3.14 is available alongside the latest default Python.
 
 Update the Brewfile after installing/removing apps:
 
@@ -36,16 +45,32 @@ Re-apply the Stow symlinks after adding, moving or removing anything under
 ./stow.sh
 ```
 
-Run the local repository checks before committing changes:
+### Check your setup
+
+Run `doctor` from any directory after loading the Zsh configuration, or run
+`./scripts/doctor` from the checkout. The full audit checks configured commands,
+the Homebrew bundle and every managed symlink in your home directory. It also
+reports dangling links left behind by deleted dotfiles. It never repairs links.
+
+For the same repository checks as CI, run
 
 ```shell
-./scripts/doctor
+doctor --repo-only
 ```
+
+Both modes check shell syntax, parse TOML, YAML and JSON, and verify a Stow
+installation in a temporary home. These checks need Python 3.11+, Ruby, Git,
+Zsh and GNU Stow. To run just the cleanup tests, use
+`zsh -f scripts/test-cleanup.zsh` from the checkout. The tests use a temporary
+home and mock commands for `drm`, `emptytrash` and `clean`.
 
 ## VS Code
 
 VS Code user settings are managed under
 [`dotfiles/Library/Application Support/Code/User/`](<dotfiles/Library/Application Support/Code/User>).
+Git uses VS Code for diffs and merges. The settings point to mise's `latest`
+installations of Buf, Delve, gopls, OpenTofu, PowerShell and shfmt. If your
+home directory differs, use `mise which <command>` to find each absolute path.
 Running `./stow.sh` links them into the macOS VS Code profile. Extension IDs are
 tracked as native `vscode` entries in [`Brewfile`](Brewfile), so `install.sh`
 restores them through Homebrew Bundle alongside the other applications.
@@ -70,12 +95,13 @@ Defined in [`dotfiles/.config/zsh/`](dotfiles/.config/zsh) and
 
 | Command | Description |
 | --- | --- |
+| `doctor [--repo-only]` | Audit the repository and local installation, or run only the repository checks. |
 | `nr <name>` | Scaffold a new repo from the template into `$REPOS_DIR` and open it. |
 | `update` | Update macOS, `mise`, Homebrew, and all local repos. |
-| `ugr` | Fetch + fast-forward every git repo (and its worktrees) under `$REPOS_DIR`, reporting failures. |
+| `ugr` | Fetch up to four repositories at a time under `$REPOS_DIR`, fast-forward their worktrees and list updated, skipped and failed checkouts. |
 | `drm` | Force-remove every docker container, then prune images, networks and volumes. |
 | `emptytrash` | Empty the trash on every mounted volume and clear the quarantine history. |
-| `kc` | Interactive `kubectl` context picker (`fzf`). |
+| `kc` | Show the current Kubernetes context and namespace, then select a context and keep or change its saved namespace. Escape cancels. If listing namespaces fails, switch with the saved namespace. |
 | `clean` | Clear package-manager, editor and scanner caches, remove unused tool versions and Rust toolchains, prune Docker data and trim the running Rancher Desktop VM to reclaim host space. |
 
 Common aliases include `g` (git), `k` (kubectl), `d`/`dc`/`dcu`/`dcd` (Docker Compose),
