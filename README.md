@@ -14,6 +14,7 @@ REPOS_DIR="$HOME/Repos"
 mkdir -p "$REPOS_DIR"
 git clone https://github.com/joshua-woolf/dotfiles.git "$REPOS_DIR/dotfiles"
 cd "$REPOS_DIR/dotfiles"
+./install.sh --preflight
 ./install.sh
 ```
 
@@ -21,7 +22,14 @@ cd "$REPOS_DIR/dotfiles"
 It looks for Homebrew on `PATH`, then under `/opt/homebrew` and `/usr/local`.
 After installing any missing prerequisites, it runs `brew bundle`, applies the
 dotfiles with Stow, runs `mise install` and shows hidden files in Finder.
-It prints one-off setup steps at the end.
+It prints one-off setup steps at the end. Preflight runs automatically before
+installation. Use `--preflight` alone to check prerequisites, conflicting targets
+and free space without installing anything. The default headroom is 10 GiB on
+the home volume. Set `DOTFILES_MIN_FREE_GIB` to change that local policy.
+
+Put optional machine-specific environment variables and shell overrides in
+`~/.zshrc.local`. Zsh loads it last. Keep it outside the Stow package.
+Stow refuses to deploy Git-ignored files other than `.DS_Store`, which it skips.
 
 ## Maintenance
 
@@ -36,7 +44,10 @@ Update the Brewfile after installing/removing apps:
 brew bundle dump --file=Brewfile --force --formula --cask --tap --mas --vscode --no-describe
 ```
 
-Run `update` (see below) to keep the OS, apps, SDKs and local repos current.
+Run `update --dry-run` to list available macOS, Homebrew and global mise updates.
+Homebrew uses its current local metadata during previews. Run `update` to install
+updates and fast-forward local repositories. Each step reports its result and time.
+Use `update --project [--dry-run]` from a project to upgrade just its mise tools.
 
 Re-apply the Stow symlinks after adding, moving or removing anything under
 [`dotfiles/`](dotfiles):
@@ -50,7 +61,13 @@ Re-apply the Stow symlinks after adding, moving or removing anything under
 Run `doctor` from any directory after loading the Zsh configuration, or run
 `./scripts/doctor` from the checkout. The full audit checks configured commands,
 the Homebrew bundle and every managed symlink in your home directory. It also
-reports dangling links left behind by deleted dotfiles. It never repairs links.
+reports dangling links left behind by deleted dotfiles. Use `doctor --verbose`
+to see paths, installed versions and symlink destinations. The VS Code settings
+are checked against `mise which` for all six explicit binaries.
+
+`doctor --fix` offers to unlink each dangling link that still points to its
+exact deleted source in this checkout. Only an explicit `y` removes a link.
+Missing paths, regular files and misdirected links require manual review.
 
 For the same repository checks as CI, run
 
@@ -60,9 +77,32 @@ doctor --repo-only
 
 Both modes check shell syntax, parse TOML, YAML and JSON, and verify a Stow
 installation in a temporary home. These checks need Python 3.11+, Ruby, Git,
-Zsh and GNU Stow. To run just the cleanup tests, use
+Zsh, jq and GNU Stow. To run just the cleanup tests, use
 `zsh -f scripts/test-cleanup.zsh` from the checkout. The tests use a temporary
-home and mock commands for `drm`, `emptytrash` and `clean`.
+home and mock commands for `drm`, `emptytrash`, `clean` and `update`.
+Run `python3 scripts/test-behaviour.py` for the offline Git, Kubernetes and
+audit tests. CI also checks whitespace in the incoming commit range.
+
+### Reclaim disk space
+
+`clean` clears rebuildable caches and trims free Rancher Desktop VM blocks.
+It leaves containers, volumes and installed toolchains alone. The report shows
+the change in free space on the home volume per category and overall. Other
+processes can affect these measurements.
+
+Use `clean --dry-run` or `clean --deep --dry-run` to preview the commands and
+estimate the size of the listed cache directories. Tool-managed caches and VM
+blocks are excluded from the estimate. The deep preview shows Docker's disk
+report separately.
+
+**`clean --deep` asks for confirmation.** It also prunes unused packages,
+non-Rust mise versions, large development caches, stopped containers, unused
+Docker images, networks, build cache and unused anonymous volumes. Neither
+mode uninstalls Rust toolchains or changes the rustup default.
+
+Both `clean --deep` and `drm` use Rancher Desktop's local `~/.rd/docker.sock`
+regardless of the selected Docker context. **`drm` removes all containers
+and unused named volumes as well** after confirmation.
 
 ## VS Code
 
@@ -95,14 +135,18 @@ Defined in [`dotfiles/.config/zsh/`](dotfiles/.config/zsh) and
 
 | Command | Description |
 | --- | --- |
-| `doctor [--repo-only]` | Audit the repository and local installation, or run only the repository checks. |
+| `doctor [--repo-only \| --fix] [--verbose]` | Check the repository and installation, run only repository checks, or offer stale link repairs. |
 | `nr <name>` | Scaffold a new repo from the template into `$REPOS_DIR` and open it. |
-| `update` | Update macOS, `mise`, Homebrew, and all local repos. |
-| `ugr` | Fetch up to four repositories at a time under `$REPOS_DIR`, fast-forward their worktrees and list updated, skipped and failed checkouts. |
+| `update [--dry-run] [--project]` | Update the machine or just the current project's mise tools. |
+| `ugr` | Fetch up to four repositories concurrently. Report incoming commits and skip dirty or divergent worktrees. Divergence and failures return a nonzero status. |
 | `drm` | Force-remove every docker container, then prune images, networks and volumes. |
 | `emptytrash` | Empty the trash on every mounted volume and clear the quarantine history. |
-| `kc` | Show the current Kubernetes context and namespace, then select a context and keep or change its saved namespace. Escape cancels. If listing namespaces fails, switch with the saved namespace. |
-| `clean` | Clear package-manager, editor and scanner caches, remove unused tool versions and Rust toolchains, prune Docker data and trim the running Rancher Desktop VM to reclaim host space. |
+| `kc` | Mark the active context with `*` and select a context and namespace. Escape or interrupt cancels. An unavailable namespace list preserves the configured namespace. |
+| `clean [--dry-run] [--deep]` | Preview or reclaim disk space, optionally including aggressive cleanup. |
+
+`kc` prompts before accessing contexts whose names contain a separate
+`prod` or `production` component, ignoring case. Set `KC_CONFIRM_PRODUCTION=0`
+in `~/.zshrc.local` to disable that prompt.
 
 Common aliases include `g` (git), `k` (kubectl), `d`/`dc`/`dcu`/`dcd` (Docker Compose),
 `v`/`home` (open in VS Code), and `repos` (cd to `$REPOS_DIR`).
@@ -111,7 +155,7 @@ Common aliases include `g` (git), `k` (kubectl), `d`/`dc`/`dcu`/`dcd` (Docker Co
 
 | Alias | Description |
 | --- | --- |
-| `git gtm` | Go to `main`, prune, fast-forward, and delete branches whose upstream is gone once their changes are in `main`, including squash and rebase merges. Branches with changes not in `main` are kept and listed. |
+| `git gtm` | Fast-forward `main` and prune gone-upstream branches whose tips are ancestors of `main`. For unique commits, offer interactive deletion only if a clean trial merge leaves the tree identical. Noninteractive runs keep these branches. |
 | `git l` | Compact one-line graph log. |
 | `git ld [n]` | Your commits from the last `n` days (default 1). |
 | `git u` | Fetch (prune) + prune worktrees + fast-forward pull. |

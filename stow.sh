@@ -4,11 +4,40 @@
 # stale links and recreates the current set. Conflicts (pre-existing
 # non-symlink files) are surfaced rather than clobbered.
 #
-# Usage: ./stow.sh
+# Usage: ./stow.sh [--preflight]
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+# Stow sees ignored files too. Never deploy private or generated files silently.
+ignored=$(git ls-files --others --ignored --exclude-standard -- dotfiles ':!**/.DS_Store')
+if [[ -n "$ignored" ]]; then
+  printf 'Move ignored files out of the Stow package first:\n%s\n' "$ignored" >&2
+  exit 1
+fi
+
+if [[ ${1:-} == --preflight ]]; then
+  # Also works before Homebrew has installed Stow.
+  conflicts=0
+  while IFS= read -r -d '' source; do
+    target="$HOME/${source#dotfiles/}"
+    if [[ -d "$source" && ! -L "$source" ]]; then
+      [[ -d "$target" && ! -L "$target" ]] && continue
+    elif [[ -L "$target" && "$target" -ef "$source" ]]; then
+      continue
+    fi
+    if [[ -e "$target" || -L "$target" ]]; then
+      printf 'Stow conflict: %s\n' "$target" >&2
+      conflicts=1
+    fi
+  done < <(find dotfiles -mindepth 1 ! -name .DS_Store -print0)
+  exit "$conflicts"
+elif [[ $# -ne 0 ]]; then
+  echo "Usage: ./stow.sh [--preflight]" >&2
+  exit 2
+fi
 
 if ! command -v stow >/dev/null 2>&1; then
   echo "stow not found — install it with 'brew install stow'." >&2
@@ -18,4 +47,4 @@ fi
 stow_args=(--restow --no-folding --ignore='\.DS_Store')
 
 printf '\033[1;34m==>\033[0m %s\n' "Applying dotfiles with GNU Stow"
-cd "${SCRIPT_DIR}" && stow "${stow_args[@]}" -d dotfiles -t "$HOME" .
+stow "${stow_args[@]}" -d dotfiles -t "$HOME" .

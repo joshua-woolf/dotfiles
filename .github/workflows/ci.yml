@@ -19,6 +19,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whitespace introduced by this change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git diff --check "$BASE...$TIP"
+          elif [[ "$BASE" =~ ^0+$ ]]; then
+            git diff --check "$(git hash-object -t tree /dev/null)" "$TIP"
+          else
+            git diff --check "$BASE" "$TIP"
+          fi
 
       - name: Install tooling
         env:
@@ -43,6 +58,7 @@ jobs:
             -o Acquire::https::Timeout=30 \
             -o DPkg::Lock::Timeout=60 \
             install --no-install-recommends -y \
+            jq \
             python3 \
             ruby \
             shellcheck \

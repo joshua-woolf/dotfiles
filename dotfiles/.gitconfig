@@ -54,17 +54,26 @@
 	authors = !git log --format='%aN <%aE>' | grep -v 'users.noreply.github.com' | sort -u --ignore-case
 	contrib = shortlog --summary --numbered
 	gtm = "!f() { \
-		git checkout main && git fetch --prune && git worktree prune && git pull --ff-only && git remote prune origin || return; \
-		git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | awk '$2 == \"[gone]\" { print $1 }' | \
-		while read -r branch; do \
-			squashed=$(git commit-tree \"$branch^{tree}\" -p \"$(git merge-base main \"$branch\")\" -m squash); \
-			if ! git cherry main \"$branch\" | grep -q '^+' || git cherry main \"$squashed\" | grep -q '^-'; then \
-				git branch -D \"$branch\"; \
+		git checkout main && git fetch --prune && git pull --ff-only && git worktree prune || return 1; \
+		main_tree=$(git rev-parse 'main^{tree}') || return 1; \
+		refs=$(git for-each-ref --format='%(refname:strip=2) %(upstream)' refs/heads) || return 1; \
+		printf '%s\\n' \"$refs\" | while read -r branch upstream; do \
+			[ -n \"$upstream\" ] && [ \"$branch\" != main ] || continue; \
+			git show-ref --verify --quiet \"$upstream\" && continue; \
+			[ $? = 1 ] || exit 1; \
+			if git merge-base --is-ancestor \"refs/heads/$branch\" main; then \
+				git branch -d -- \"$branch\" || exit 1; \
+			elif [ $? = 1 ] && merged=$(git merge-tree --write-tree main \"refs/heads/$branch\") && [ \"$merged\" = \"$main_tree\" ]; then \
+				echo \"Review $branch: merging would leave main unchanged, but the commits are unique.\"; \
+				if [ -t 3 ]; then \
+					printf 'Delete %s? [y/N] ' \"$branch\"; \
+					read -r answer <&3 && case \"$answer\" in y|Y) git branch -D -- \"$branch\" || exit 1 ;; esac; \
+				fi; \
 			else \
-				echo \"Kept $branch: its upstream is gone but its changes are not in main.\"; \
+				echo \"Kept $branch: changes or conflicts remain.\"; \
 			fi; \
 		done; \
-	}; f"
+	}; f 3<&0"
 	l = log --graph --abbrev-commit --pretty=format:'%Cred%h%Creset %Cgreen%ad%Creset %s %C(blue)<%an>%Creset%C(yellow)%d%Creset' --date=short
 	ld = "!sh -c \"git log --since '${1:-1} days ago' --oneline --author $(git config user.email)\" -"
 	lm = log --pretty=format:'* %s (%h)'

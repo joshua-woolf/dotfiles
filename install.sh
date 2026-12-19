@@ -3,7 +3,7 @@
 # Idempotent bootstrap for this macOS home-machine dotfiles repo.
 # Safe to re-run: every step checks its own state and no-ops if already done.
 #
-# Usage: ./install.sh
+# Usage: ./install.sh [--preflight]
 
 set -euo pipefail
 
@@ -20,6 +20,31 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "This bootstrap targets macOS only." >&2
   exit 1
 fi
+
+preflight() {
+  log "Preflight"
+  local tool free_kib min_gib=${DOTFILES_MIN_FREE_GIB:-10}
+  for tool in git curl sudo softwareupdate xcode-select df awk; do
+    command -v "$tool" >/dev/null || {
+      echo "Missing prerequisite: $tool" >&2
+      return 1
+    }
+  done
+  xcode-select -p >/dev/null || {
+    echo "Install the Xcode Command Line Tools with xcode-select --install." >&2
+    return 1
+  }
+  [[ "$min_gib" =~ ^(0|[1-9][0-9]{0,5})$ ]] || {
+    echo "DOTFILES_MIN_FREE_GIB must be a non-negative integer." >&2
+    return 1
+  }
+  free_kib=$(df -kP "$HOME" | awk 'NR == 2 {print $4}')
+  if [[ ! "$free_kib" =~ ^[0-9]+$ ]] || ((free_kib < min_gib * 1024 * 1024)); then
+    echo "Cannot confirm $min_gib GiB free on the home volume (DOTFILES_MIN_FREE_GIB)." >&2
+    return 1
+  fi
+  "${SCRIPT_DIR}/stow.sh" --preflight
+}
 
 install_rosetta() {
   log "Rosetta"
@@ -76,7 +101,7 @@ install_mise_tools() {
     skip "mise not found — skipping"
     return
   fi
-  mise install
+  (cd "$SCRIPT_DIR" && mise install)
 }
 
 configure_macos() {
@@ -102,6 +127,15 @@ EOF
 }
 
 main() {
+  if [[ $# -gt 1 || ($# == 1 && ${1:-} != --preflight) ]]; then
+    echo "Usage: ./install.sh [--preflight]" >&2
+    return 2
+  fi
+  preflight
+  if [[ ${1:-} == --preflight ]]; then
+    echo "Preflight passed."
+    return 0
+  fi
   install_rosetta
   install_homebrew
   install_brew_bundle

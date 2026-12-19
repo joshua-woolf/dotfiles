@@ -25,11 +25,13 @@ function update {
     Write-Error "zsh is not installed."
     return
   }
-  & $zsh.Source -l -i -c update
+  & $zsh.Source -l -i -c 'update "$@"' update @args
   if ($LASTEXITCODE -ne 0) {
     throw "zsh update failed with exit code $LASTEXITCODE."
   }
-  Update-Module -AcceptLicense
+  if ($args.Count -eq 0) {
+    Update-Module -AcceptLicense
+  }
 }
 
 function Invoke-Starship-PreCommand {

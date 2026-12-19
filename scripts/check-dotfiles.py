@@ -1,4 +1,4 @@
-"""Check the repository, plus the user's installation unless run with --repo-only."""
+"""Audit configuration and Stow links. Only --fix can change a home link."""
 
 import argparse
 import json
@@ -14,22 +14,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "dotfiles"
 HOME = Path.home()
+MISE_CONFIG = PACKAGE / ".config/mise/config.toml"
+EDITOR = PACKAGE / "Library/Application Support/Code/User/settings.json"
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT, text=True)
+def output(*args):
+    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
 
 
-def check_executables(config, settings):
-    # The Brewfile uses one literal formula per line. Plugins supply no commands.
+def git_paths(*args):
+    # Preserve whitespace, including newlines, in filenames.
+    data = subprocess.check_output(["git", *args], cwd=ROOT)
+    return {Path(os.fsdecode(name)) for name in data.split(b"\0") if name}
+
+
+def parse_files(sources, suffix, configs):
+    errors = []
+    for source in sources:
+        if source.suffix != suffix:
+            continue
+        try:
+            parse = tomllib.loads if suffix == ".toml" else json.loads
+            configs[source] = parse(source.read_text())
+        except (OSError, ValueError) as exc:
+            errors.append(f"{source}: {exc}")
+    return errors
+
+
+def check_executables(config, verbose):
+    # Brew formulae and mise tools whose command differs from the package name.
     formulas = re.findall(r'^brew "([^"]+)"', (ROOT / "Brewfile").read_text(), re.M)
     names = {
-        "awscli": "aws",
-        "openssh": "ssh",
-        "ripgrep": "rg",
-        "opentofu": "tofu",
-        "powershell": "pwsh",
-        "rust": "rustc",
+        "awscli": "aws", "openssh": "ssh", "ripgrep": "rg",
+        "opentofu": "tofu", "powershell": "pwsh", "rust": "rustc",
     }
     commands = {"brew", "code", "codex", "docker", "rdctl", "rustup", "zsh"}
     for tool in formulas + list(config.get("tools", {})):
@@ -41,7 +58,7 @@ def check_executables(config, settings):
         if isinstance(version, str) and re.fullmatch(r"\d+\.\d+", version):
             commands.add("python" + version)
 
-    items = git("config", "--file", "dotfiles/.gitconfig", "-z", "--list").split("\0")
+    items = output("git", "config", "--file", "dotfiles/.gitconfig", "-z", "--list").split("\0")
     git_config = dict(item.split("\n", 1) for item in items if "\n" in item)
     for operation in ("diff", "merge"):
         tool = git_config.get(f"{operation}.tool")
@@ -49,22 +66,48 @@ def check_executables(config, settings):
             binary = "code" if tool == "vscode" else tool
             commands.add(git_config.get(f"{operation}tool.{tool}.path", binary))
 
-    for key in ("go.alternateTools", "powershell.powerShellAdditionalExePaths"):
-        commands.update(settings.get(key, {}).values())
-    for key in ("buf.commandLine.path", "opentofu.languageServer.tofu.path", "shellformat.path"):
-        if settings.get(key):
-            commands.add(settings[key])
-
     errors = []
     for command in sorted(commands):
-        if not shutil.which(os.path.expanduser(command)):
+        found = shutil.which(os.path.expanduser(command))
+        if not found:
             errors.append(f"Missing or non-executable command: {command}")
-    if not errors:
-        print(f"Verified {len(commands)} configured executables.")
+        elif verbose:
+            print(f"  {command} -> {Path(found).resolve()}")
+    if verbose:
+        # Query the package managers instead of executing arbitrary config entries.
+        print("Homebrew versions\n" + output("brew", "list", "--versions", "--formula", *formulas))
+        print("mise versions\n" + output("mise", "ls", "--current", "--offline", "--no-header"))
     return errors
 
 
-def check_links(target, sources):
+def check_editor(settings, verbose):
+    paths = {
+        "buf": settings.get("buf.commandLine.path"),
+        "tofu": settings.get("opentofu.languageServer.tofu.path"),
+        "shfmt": settings.get("shellformat.path"),
+    }
+    go = settings.get("go.alternateTools", {})
+    paths.update({name: go.get(name) for name in ("dlv", "gopls")})
+    shells = settings.get("powershell.powerShellAdditionalExePaths", {})
+    paths["pwsh"] = shells.get(settings.get("powershell.powerShellDefaultVersion"))
+    errors = []
+    for name, configured in paths.items():
+        if not isinstance(configured, str) or not os.access(configured, os.X_OK):
+            errors.append(f"Missing VS Code executable for {name}: {configured}")
+            continue
+        try:
+            actual = Path(configured).resolve(strict=True)
+            expected = Path(output("mise", "which", name)).resolve(strict=True)
+            if not actual.is_file() or actual != expected:
+                errors.append(f"{name}: VS Code uses {actual}, mise uses {expected}")
+            elif verbose:
+                print(f"  {name}: {configured} -> {expected}")
+        except (OSError, subprocess.CalledProcessError) as exc:
+            errors.append(f"Cannot verify {name}: {exc}")
+    return errors
+
+
+def check_links(target, sources, verbose):
     errors = []
     for source in sources:
         link = target / source.relative_to(PACKAGE)
@@ -73,64 +116,95 @@ def check_links(target, sources):
             errors.append(f"{link} ({reason}, expected a link to {source})")
         elif not link.exists() or link.resolve() != source.resolve():
             errors.append(f"{link} points to {link.readlink()}, expected {source}")
-    if not errors:
-        location = "home directory" if target == HOME else "temporary installation"
-        print(f"Verified {len(sources)} Stow links in the {location}.")
+        elif verbose:
+            print(f"  {link} -> {source}")
     return errors
 
 
-def check_stale_links():
-    # Stow cannot discover old links once their source paths have disappeared.
+def check_stow(sources, verbose):
+    with tempfile.TemporaryDirectory(prefix="dotfiles-stow-") as tmp:
+        target = Path(tmp)
+        subprocess.run(
+            [ROOT / "stow.sh"], cwd=ROOT, env={**os.environ, "HOME": tmp},
+            check=True, stdout=subprocess.DEVNULL,
+        )
+        errors = check_links(target, sources, verbose)
+        expected = {source.relative_to(PACKAGE) for source in sources}
+        for link in target.rglob("*"):
+            if link.is_symlink() and link.relative_to(target) not in expected:
+                errors.append(f"Unexpected Stow link: {link.relative_to(target)}")
+        return errors
+
+
+def check_stale_links(fix):
     deleted = ("--name-only", "-z", "--no-renames", "--diff-filter=D", "--", "dotfiles")
-    paths = git("log", "--format=", *deleted) + git("diff", "HEAD", *deleted)
+    paths = git_paths("log", "--format=", *deleted) | git_paths("diff", "HEAD", *deleted)
     errors = []
-    for name in sorted(set(paths.split("\0")) - {""}):
-        link = HOME / Path(name).relative_to("dotfiles")
-        if link.is_symlink() and not link.exists():
-            target = Path(os.path.abspath(link.parent / link.readlink()))
-            if target.is_relative_to(PACKAGE):
-                errors.append(f"Stale link: {link} -> {target}")
+    for name in sorted(paths):
+        link = HOME / name.relative_to("dotfiles")
+        if not link.is_symlink() or link.exists():
+            continue
+        target = Path(os.path.abspath(link.parent / link.readlink()))
+        if not target.is_relative_to(PACKAGE):
+            continue
+        message = f"Stale link: {link} -> {target}"
+        if fix and target == ROOT / name and link.parent.resolve() == link.parent:
+            original = link.lstat()
+            try:
+                answer = input(f"{message}\nUnlink this dangling symlink? [y/N] ")
+            except EOFError:
+                answer = ""
+            if answer.lower() == "y":
+                if link.is_symlink() and link.lstat() == original and not link.exists():
+                    link.unlink()
+                    print(f"Removed {link}")
+                    continue
+                message = f"Link changed during confirmation, left untouched: {link}"
+        errors.append(message)
     return errors
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo-only", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--repo-only", action="store_true")
+    modes.add_argument("--fix", action="store_true")
+    parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
-    files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "dotfiles")
-    sources = [ROOT / name for name in files.split("\0") if name and (ROOT / name).is_file()]
+    failures = 0
+
+    def check(label, fn, *params):
+        nonlocal failures
+        try:
+            errors = fn(*params)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            errors = [str(exc)]
+        if errors:
+            failures += 1
+            print(f"FAIL  {label}", file=sys.stderr)
+            for error in errors:
+                print(f"  {error}", file=sys.stderr)
+        else:
+            print(f"PASS  {label}")
+
+    files = git_paths("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "dotfiles")
+    sources = sorted(ROOT / name for name in files if (ROOT / name).is_file())
     configs = {}
-    errors = []
-    for source in sources:
-        if source.suffix in {".toml", ".json"}:
-            try:
-                parse = tomllib.loads if source.suffix == ".toml" else json.loads
-                configs[source] = parse(source.read_text())
-            except (OSError, ValueError) as exc:
-                errors.append(f"{source}: {exc}")
-    if not errors:
-        print(f"Parsed {len(configs)} TOML and JSON files.")
-
-    # Exercise the actual Stow options in an empty, disposable home, even in CI.
-    with tempfile.TemporaryDirectory(prefix="dotfiles-stow-") as tmp:
-        subprocess.run(
-            [ROOT / "stow.sh"],
-            cwd=ROOT,
-            env={**os.environ, "HOME": tmp},
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-        errors.extend(check_links(Path(tmp), sources))
-
+    check("TOML syntax", parse_files, sources, ".toml", configs)
+    check("JSON syntax", parse_files, sources, ".json", configs)
+    check(f"Stow manifest ({len(sources)} paths)", check_stow, sources, args.verbose)
     if not args.repo_only:
-        errors.extend(check_links(HOME, sources))
-        errors.extend(check_stale_links())
-        mise = configs.get(PACKAGE / ".config/mise/config.toml", {})
-        settings = configs.get(PACKAGE / "Library/Application Support/Code/User/settings.json", {})
-        errors.extend(check_executables(mise, settings))
-    for error in errors:
-        print(error, file=sys.stderr)
-    return int(bool(errors))
+        check("Managed home links", check_links, HOME, sources, args.verbose)
+        check("Stale home links", check_stale_links, args.fix)
+        if MISE_CONFIG in configs:
+            check("Configured executables", check_executables, configs[MISE_CONFIG], args.verbose)
+        else:
+            print("SKIP  Executable checks require a valid mise config")
+        if EDITOR in configs:
+            check("VS Code paths match mise", check_editor, configs[EDITOR], args.verbose)
+        else:
+            print("SKIP  Editor checks require valid VS Code settings")
+    return int(bool(failures))
 
 
 if __name__ == "__main__":

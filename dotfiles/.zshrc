@@ -40,3 +40,8 @@ _brew_prefix="${HOMEBREW_PREFIX:-/opt/homebrew}"
 [ -f "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] &&
   source "$_brew_prefix/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 unset _brew_prefix
+
+# Machine-only overrides live outside the Stow package.
+if [[ -r "$HOME/.zshrc.local" ]]; then
+  source "$HOME/.zshrc.local"
+fi
