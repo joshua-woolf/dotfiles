@@ -23,6 +23,27 @@
 	branch = "#79c0ff"
 	nobranch = "#f85149"
 	unmerged = "#f85149"
+[pager]
+	diff = delta
+	show = delta
+	log = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	# GitHub Dark Default diff scopes from the shared TextMate theme.
+	dark = true
+	navigate = true
+	keep-plus-minus-markers = true
+	file-style = "bold #79c0ff"
+	file-decoration-style = "#30363d ul"
+	hunk-header-style = "line-number bold #d2a8ff"
+	hunk-header-line-number-style = "#79c0ff"
+	hunk-header-decoration-style = "#30363d box"
+	zero-style = "#e6edf3"
+	minus-style = "#ffa198 #490202"
+	minus-emph-style = "bold #ffa198 #82071e"
+	plus-style = "#7ee787 #04260f"
+	plus-emph-style = "bold #7ee787 #033a16"
 [pull]
 	rebase = true
 [filter "lfs"]

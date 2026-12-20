@@ -1,0 +1,8 @@
+{
+  "colorscheme": "github-dark-default",
+  "tabsize": 2,
+  "tabstospaces": true,
+  "ft:makefile": {
+    "tabstospaces": false
+  }
+}

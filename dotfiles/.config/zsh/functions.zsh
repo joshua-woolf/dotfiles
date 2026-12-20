@@ -6,6 +6,21 @@ function doctor {
   "$_dotfiles_root/scripts/doctor" "$@"
 }
 
+# Yazi writes the final directory on q and leaves the file empty on Q.
+function y {
+  local tmp destination
+  tmp=$(mktemp -t yazi-cwd.XXXXXX) || return 1
+  {
+    command yazi "$@" --cwd-file="$tmp" || return $?
+    destination=$(<"$tmp")
+    if [[ -n "$destination" && "$destination" != "$PWD" ]]; then
+      builtin cd -- "$destination"
+    fi
+  } always {
+    rm -f -- "$tmp"
+  }
+}
+
 # Address Rancher Desktop's local socket directly, even in a remote context.
 _rd_docker() (
   unset DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH

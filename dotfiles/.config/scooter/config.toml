@@ -1,0 +1,5 @@
+[editor_open]
+command = "code --reuse-window --goto %file:%line"
+
+[preview]
+syntax_highlighting_theme = "github-dark-default"

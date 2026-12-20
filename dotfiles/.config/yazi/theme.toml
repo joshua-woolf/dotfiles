@@ -1,0 +1,98 @@
+# GitHub Dark Default
+[app]
+overall = { fg = "#e6edf3", bg = "#0d1117" }
+
+[mgr]
+cwd = { fg = "#79c0ff", bold = true }
+border_style = { fg = "#30363d" }
+find_keyword = { fg = "#d29922", bold = true, underline = true }
+find_position = { fg = "#d2a8ff", bold = true }
+symlink_target = { fg = "#8b949e", italic = true }
+marker_copied = { fg = "#3fb950", bg = "#3fb950" }
+marker_cut = { fg = "#f85149", bg = "#f85149" }
+marker_marked = { fg = "#79c0ff", bg = "#79c0ff" }
+marker_selected = { fg = "#d29922", bg = "#d29922" }
+count_copied = { fg = "#0d1117", bg = "#3fb950" }
+count_cut = { fg = "#0d1117", bg = "#f85149" }
+count_selected = { fg = "#0d1117", bg = "#d29922" }
+syntect_theme = "~/.codex/themes/github-dark-default.tmTheme"
+
+[indicator]
+parent = { bg = "#21262d" }
+current = { fg = "#e6edf3", bg = "#30363d", bold = true }
+preview = { underline = true }
+
+[tabs]
+active = { fg = "#0d1117", bg = "#79c0ff", bold = true }
+inactive = { fg = "#8b949e", bg = "#21262d" }
+
+[mode]
+normal_main = { fg = "#0d1117", bg = "#58a6ff", bold = true }
+normal_alt = { fg = "#79c0ff", bg = "#21262d" }
+select_main = { fg = "#0d1117", bg = "#d29922", bold = true }
+select_alt = { fg = "#d29922", bg = "#21262d" }
+unset_main = { fg = "#0d1117", bg = "#f85149", bold = true }
+unset_alt = { fg = "#f85149", bg = "#21262d" }
+
+[status]
+perm_sep = { fg = "#7d8590" }
+perm_type = { fg = "#79c0ff" }
+perm_read = { fg = "#3fb950" }
+perm_write = { fg = "#d29922" }
+perm_exec = { fg = "#f85149" }
+progress_normal = { fg = "#3fb950", bg = "#21262d" }
+progress_error = { fg = "#f85149", bg = "#21262d" }
+
+[which]
+border = { fg = "#58a6ff" }
+cand = { fg = "#79c0ff" }
+rest = { fg = "#8b949e" }
+desc = { fg = "#d2a8ff" }
+separator_style = { fg = "#484f58" }
+
+[confirm]
+border = { fg = "#58a6ff" }
+title = { fg = "#79c0ff" }
+btn_yes = { fg = "#0d1117", bg = "#79c0ff" }
+
+[spot]
+border = { fg = "#58a6ff" }
+title = { fg = "#79c0ff" }
+tbl_col = { fg = "#79c0ff" }
+tbl_cell = { fg = "#0d1117", bg = "#d29922" }
+
+[notify]
+title_info = { fg = "#3fb950" }
+title_warn = { fg = "#d29922" }
+title_error = { fg = "#f85149" }
+
+[pick]
+border = { fg = "#58a6ff" }
+active = { fg = "#d2a8ff", bold = true }
+
+[input]
+border = { fg = "#58a6ff" }
+selected = { bg = "#30363d" }
+
+[cmp]
+border = { fg = "#58a6ff" }
+active = { bg = "#30363d" }
+
+[tasks]
+border = { fg = "#58a6ff" }
+hovered = { fg = "#d2a8ff", bold = true }
+
+[help]
+border = { fg = "#58a6ff" }
+chord = { fg = "#79c0ff" }
+hovered = { bg = "#30363d", bold = true }
+
+[filetype]
+prepend_rules = [
+  { mime = "**/image/*", fg = "#d29922" },
+  { mime = "**/{audio,video}/*", fg = "#d2a8ff" },
+  { mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*}", fg = "#ffa657" },
+  { url = "*", is = "orphan", fg = "#ffa198", bg = "#490202" },
+  { url = "*", is = "exec", fg = "#3fb950" },
+  { url = "*/", fg = "#58a6ff" },
+]

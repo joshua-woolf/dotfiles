@@ -1,0 +1,22 @@
+# GitHub Dark Default
+gui:
+  colorScheme: dark
+  theme:
+    activeBorderColor: ["#58a6ff", bold]
+    inactiveBorderColor: ["#30363d"]
+    searchingActiveBorderColor: ["#d29922", bold]
+    optionsTextColor: ["#79c0ff"]
+    selectedLineFgColor: ["#e6edf3", bold]
+    selectedLineBgColor: ["#21262d"]
+    inactiveViewSelectedLineBgColor: ["#161b22"]
+    cherryPickedCommitFgColor: ["#0d1117"]
+    cherryPickedCommitBgColor: ["#d2a8ff"]
+    markedBaseCommitFgColor: ["#0d1117"]
+    markedBaseCommitBgColor: ["#d29922"]
+    unstagedChangesColor: ["#f85149"]
+    defaultFgColor: ["#e6edf3"]
+git:
+  diffRenderers:
+    - command: delta --paging=never
+os:
+  editPreset: vscode

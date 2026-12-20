@@ -37,6 +37,8 @@ chmod +x "$sandbox/bin/mock"
 for name in sudo sqlite3 rm docker rdctl du df brew npm pnpm pip3 gem go dotnet uv mise trivy rustup softwareupdate; do
   ln -s mock "$sandbox/bin/$name"
 done
+# A mise shim (e.g. jq) cannot resolve its tool in the isolated home and PATH.
+path=("${(@)path:#*/mise/shims}")
 for name in cut awk env jq; do
   ln -s "$(command -v "$name")" "$sandbox/bin/$name"
 done

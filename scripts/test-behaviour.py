@@ -60,6 +60,25 @@ class Behaviour(unittest.TestCase):
         self.git(repo, "commit", "-m", "base")
         return repo
 
+    def test_yazi_changes_directory_only_on_successful_selection(self):
+        self.stub("yazi", '''
+            test "$1" = "$REPOS_DIR" || exit 2
+            file=${2#--cwd-file=}
+            test -f "$file" || exit 3
+            echo "$file" > "$HOME/cwd-path"
+            if [ "$MODE" != cancel ]; then
+                printf %s "$1" > "$file"
+            fi
+            if [ "$MODE" = fail ]; then exit 7; fi
+        ''')
+        for mode, expected, rc in (("select", self.repos, 0), ("cancel", self.home, 0),
+                                   ("fail", self.home, 7)):
+            with self.subTest(mode=mode):
+                self.env["MODE"] = mode
+                out = self.shell('y "$REPOS_DIR"; result=$?; pwd; exit $result', rc=rc)
+                self.assertEqual(out.strip(), str(expected))
+                self.assertFalse(Path((self.home / "cwd-path").read_text().strip()).exists())
+
     def test_nr_local_template_and_existing_destination(self):
         source = self.seed()
         self.git(source, "config", "--global", f"url.{source.as_uri()}.insteadOf",

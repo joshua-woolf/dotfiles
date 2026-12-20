@@ -149,11 +149,28 @@ The Brewfile includes Micro, Yazi, Scooter, Lazygit and Delta. Launch them
 from Quick Actions or the Rex command palette (Shift-Command-P).
 Run `rex config check` and `rex config reload` after changing the configuration.
 
+## Terminal tools
+
+These tools use the GitHub Dark Default palette. Yazi and Scooter share
+[Codex's syntax theme](dotfiles/.codex/themes/github-dark-default.tmTheme)
+for code previews. Scooter loads it through a relative symlink.
+
+| Command | Integration |
+| --- | --- |
+| `git diff`, `git show`, `git log` | Delta displays paged output. Use `n` and `N` to move between sections. Interactive staging uses Delta for color only. |
+| `lg` | Launch Lazygit with Delta diffs. Press `e` on a file to edit it in VS Code. |
+| `micro <file>` | Edit in the terminal with two-space indentation and literal tabs in Makefiles. |
+| `scooter [directory]` | Search and replace. Press `e` on a result to open the matching line in VS Code. |
+| `y [directory]` | Browse in Yazi. Press `q` to change the shell directory or `Q` to stay put. Plain `yazi` leaves the shell directory alone. |
+
+Yazi opens text files with `$EDITOR` or Micro if unset. Press `Shift-O`
+to choose VS Code instead.
+
 ## VS Code
 
 VS Code user settings are managed under
 [`dotfiles/Library/Application Support/Code/User/`](<dotfiles/Library/Application Support/Code/User>).
-Git uses VS Code for diffs and merges. The settings point to mise's `latest`
+Git uses VS Code for `git difftool` and `git mergetool`. The settings point to mise's `latest`
 installations of Buf, Delve, gopls, OpenTofu, PowerShell and shfmt. If your
 home directory differs, use `mise which <command>` to find each absolute path.
 Running `./stow.sh` links them into the macOS VS Code profile. Extension IDs are

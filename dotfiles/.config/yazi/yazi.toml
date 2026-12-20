@@ -1,0 +1,5 @@
+[opener]
+edit = [
+  { run = "${EDITOR:-micro} %s", desc = "Terminal editor", block = true },
+  { run = "code %s", desc = "VS Code", orphan = true },
+]
