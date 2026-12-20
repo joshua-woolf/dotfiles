@@ -207,6 +207,30 @@ esac
             self.assertEqual(len(errors), 1)
             self.assertIn("dlv", errors[0])
 
+    def test_stow_links_skill_directories_and_preserves_other_skills(self):
+        repo = self.seed()
+        shutil.copy(ROOT / "stow.sh", repo)
+        source = repo / "dotfiles/.agents/skills/example"
+        source.mkdir(parents=True)
+        (source / "SKILL.md").write_text("example")
+        skills = self.home / ".agents/skills"
+        other = skills / "unmanaged"
+        other.mkdir(parents=True)
+        (other / "SKILL.md").write_text("keep")
+        target = skills / "example"
+        for _ in range(2):
+            self.cmd("./stow.sh", "--preflight", cwd=repo)
+            self.cmd("./stow.sh", cwd=repo)
+            self.assertTrue(target.is_symlink())
+            self.assertEqual(target.resolve(), source)
+            self.assertFalse((target / "SKILL.md").is_symlink())
+            self.assertEqual((other / "SKILL.md").read_text(), "keep")
+        target.unlink()
+        target.mkdir()
+        for args in [("--preflight",), ()]:
+            self.assertIn("conflict", self.cmd("./stow.sh", *args, cwd=repo, rc=1))
+            self.assertEqual(list(target.iterdir()), [])
+
     def test_preflight_and_ignored_file(self):
         repo = self.seed()
         shutil.copy(ROOT / "stow.sh", repo)

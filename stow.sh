@@ -18,6 +18,27 @@ if [[ -n "$ignored" ]]; then
   exit 1
 fi
 
+# Codex discovers linked skill directories but skips linked SKILL.md files.
+# Refuse to merge a managed skill into a directory owned by another installer.
+skills=dotfiles/.agents/skills
+if [[ -d "$skills" ]]; then
+  for target in "$HOME/.agents" "$HOME/.agents/skills"; do
+    if [[ -L "$target" || (-e "$target" && ! -d "$target") ]]; then
+      printf 'Stow conflict: %s\n' "$target" >&2
+      exit 1
+    fi
+  done
+  for source in "$skills"/*; do
+    [[ -d "$source" ]] || continue
+    target="$HOME/${source#dotfiles/}"
+    [[ -L "$target" && "$target" -ef "$source" ]] && continue
+    if [[ -e "$target" || -L "$target" ]]; then
+      printf 'Stow conflict: %s\n' "$target" >&2
+      exit 1
+    fi
+  done
+fi
+
 if [[ ${1:-} == --preflight ]]; then
   # Also works before Homebrew has installed Stow.
   conflicts=0
@@ -32,7 +53,7 @@ if [[ ${1:-} == --preflight ]]; then
       printf 'Stow conflict: %s\n' "$target" >&2
       conflicts=1
     fi
-  done < <(find dotfiles -mindepth 1 ! -name .DS_Store -print0)
+  done < <(find dotfiles -mindepth 1 -path "$skills" -prune -o ! -name .DS_Store -print0)
   exit "$conflicts"
 elif [[ $# -ne 0 ]]; then
   echo "Usage: ./stow.sh [--preflight]" >&2
@@ -44,7 +65,11 @@ if ! command -v stow >/dev/null 2>&1; then
   exit 1
 fi
 
-stow_args=(--restow --no-folding --ignore='\.DS_Store')
+stow_args=(--restow --ignore='\.DS_Store')
 
 printf '\033[1;34m==>\033[0m %s\n' "Applying dotfiles with GNU Stow"
-stow "${stow_args[@]}" -d dotfiles -t "$HOME" .
+stow "${stow_args[@]}" --no-folding --ignore='^\.agents/skills$' -d dotfiles -t "$HOME" .
+if [[ -d "$skills" ]]; then
+  mkdir -p "$HOME/.agents/skills"
+  stow "${stow_args[@]}" -d "$skills" -t "$HOME/.agents/skills" .
+fi

@@ -104,6 +104,29 @@ Both `clean --deep` and `drm` use Rancher Desktop's local `~/.rd/docker.sock`
 regardless of the selected Docker context. **`drm` removes all containers
 and unused named volumes as well** after confirmation.
 
+## Codex
+
+Start in the repository you want to work on. In a new Zsh session, use `cc`
+for development with automatic approval review, or `cca` for a read-only
+audit with manual review of escalation requests. Run `codex --profile audit`
+to use the same audit settings outside Zsh. Plain `codex` uses local defaults.
+
+Stow links [personal instructions](dotfiles/.codex/AGENTS.md), the
+[audit profile](dotfiles/.codex/audit.config.toml), themes and
+[personal skills](dotfiles/.agents/skills). Each skill is linked as a whole
+folder so Codex discovers its `SKILL.md`. If a destination already exists,
+compare it with the source and back it up before running `./stow.sh`.
+Keep credentials, session data, generated configuration, terminal hooks and
+per-machine command approvals outside this repository.
+
+| Skill | Use |
+| --- | --- |
+| `$repo-review` | Review a repository and prioritise findings |
+| `$upgrade` | Check versions, compatibility and upgrade paths |
+| `$ship` | Verify a change and perform the requested Git operations |
+| `$macos-audit` | Check the Mac and report actionable findings |
+| `$modernise` | Plan or carry out a migration while preserving behaviour |
+
 ## VS Code
 
 VS Code user settings are managed under

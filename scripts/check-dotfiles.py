@@ -107,6 +107,14 @@ def check_editor(settings, verbose):
     return errors
 
 
+def link_source(source):
+    # Each personal skill is linked as one directory, including any resources.
+    skills = PACKAGE / ".agents/skills"
+    if source.is_relative_to(skills):
+        return skills / source.relative_to(skills).parts[0]
+    return source
+
+
 def check_links(target, sources, verbose):
     errors = []
     for source in sources:
@@ -140,7 +148,7 @@ def check_stale_links(fix):
     deleted = ("--name-only", "-z", "--no-renames", "--diff-filter=D", "--", "dotfiles")
     paths = git_paths("log", "--format=", *deleted) | git_paths("diff", "HEAD", *deleted)
     errors = []
-    for name in sorted(paths):
+    for name in sorted({link_source(ROOT / path).relative_to(ROOT) for path in paths}):
         link = HOME / name.relative_to("dotfiles")
         if not link.is_symlink() or link.exists():
             continue
@@ -192,9 +200,10 @@ def main():
     configs = {}
     check("TOML syntax", parse_files, sources, ".toml", configs)
     check("JSON syntax", parse_files, sources, ".json", configs)
-    check(f"Stow manifest ({len(sources)} paths)", check_stow, sources, args.verbose)
+    links = sorted({link_source(source) for source in sources})
+    check(f"Stow manifest ({len(links)} paths)", check_stow, links, args.verbose)
     if not args.repo_only:
-        check("Managed home links", check_links, HOME, sources, args.verbose)
+        check("Managed home links", check_links, HOME, links, args.verbose)
         check("Stale home links", check_stale_links, args.fix)
         if MISE_CONFIG in configs:
             check("Configured executables", check_executables, configs[MISE_CONFIG], args.verbose)

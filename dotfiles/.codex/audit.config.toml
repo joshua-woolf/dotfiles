@@ -1,0 +1,4 @@
+# Use a human reviewer for any command that needs to leave the read-only sandbox.
+sandbox_mode = "read-only"
+approval_policy = "on-request"
+approvals_reviewer = "user"

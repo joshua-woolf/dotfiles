@@ -3,6 +3,7 @@
 alias ..="cd .."
 alias c="clear"
 alias cc="clear && codex --approve-for-me"
+alias cca="clear && codex --profile audit"
 alias d="docker"
 alias dc="docker compose"
 alias dcu="docker compose up --build"
