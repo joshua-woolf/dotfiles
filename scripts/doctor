@@ -144,7 +144,7 @@ else
   skip "PowerShell is not installed"
 fi
 
-if ((! repo_only)); then
+if ((repo_only == 0)); then
   check "mise tools are installed" check_mise_tools
   check "Homebrew bundle is satisfied" brew bundle check --file="$SCRIPT_DIR/Brewfile"
 fi
