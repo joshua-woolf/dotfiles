@@ -45,7 +45,7 @@ def check_executables(config, verbose):
     # Brew formulae and mise tools whose command differs from the package name.
     formulas = re.findall(r'^brew "([^"]+)"', (ROOT / "Brewfile").read_text(), re.M)
     names = {
-        "awscli": "aws", "openssh": "ssh", "ripgrep": "rg",
+        "awscli": "aws", "git-delta": "delta", "openssh": "ssh", "ripgrep": "rg",
         "opentofu": "tofu", "powershell": "pwsh", "rust": "rustc",
     }
     commands = {"brew", "code", "codex", "docker", "rdctl", "rustup", "zsh"}

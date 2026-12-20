@@ -127,6 +127,28 @@ per-machine command approvals outside this repository.
 | `$macos-audit` | Check the Mac and report actionable findings |
 | `$modernise` | Plan or carry out a migration while preserving behaviour |
 
+## Rex
+
+Stow links [init.lua](dotfiles/.config/rex/init.lua). Back up any existing
+regular file at `~/.config/rex/init.lua` before linking. The original shortcuts
+work on their own. A trusted checkout of Rex Power Tools at
+`~/Repos/rex-powertools/powertools.lua` adds the following actions.
+
+| Shortcut | Action |
+| --- | --- |
+| Control-Command-P | Switch project or worktree |
+| Control-Command-K | Quick Actions for the current project |
+| Control-Command-A | Find agents and programs reporting activity |
+
+Quick Actions also opens Git worktree management, branch reviews, workspace
+layouts, GitHub issues and checks, and the local agent usage report. Keep the
+full Rex Power Tools checkout together. The Lua entry point loads adjacent
+modules and uses Python 3 for the report.
+
+The Brewfile includes Micro, Yazi, Scooter, Lazygit and Delta. Launch them
+from Quick Actions or the Rex command palette (Shift-Command-P).
+Run `rex config check` and `rex config reload` after changing the configuration.
+
 ## VS Code
 
 VS Code user settings are managed under
